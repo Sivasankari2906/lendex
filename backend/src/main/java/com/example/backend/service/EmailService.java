@@ -1,46 +1,27 @@
 package com.example.backend.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
 public class EmailService {
-    
-    @Autowired
-    private JavaMailSender mailSender;
 
-    /** Sender address: the Gmail account in MAIL_USERNAME (Gmail sends as that account anyway). */
-    @org.springframework.beans.factory.annotation.Value("${spring.mail.username:lendex.team@gmail.com}")
-    private String fromAddress;
-    
-    public void sendEmail(String toEmail, String subject, String message) {
-        try {
-            SimpleMailMessage email = new SimpleMailMessage();
-            email.setFrom(fromAddress);
-            email.setTo(toEmail);
-            email.setSubject(subject);
-            email.setText(message);
-            mailSender.send(email);
-        } catch (Exception e) {
-            System.err.println("Failed to send email: " + e.getMessage());
-        }
+    private final MailTransport transport;
+    private final String fromAddress;
+
+    public EmailService(MailTransport transport,
+                        @Value("${lendex.mail.from:lendex.team@gmail.com}") String fromAddress) {
+        this.transport = transport;
+        this.fromAddress = fromAddress;
     }
-    
-    /** @return false if the message could not be handed to the mail server. */
+
+    /** @return false if the message could not be handed to the mail server or API. */
+    public boolean sendEmail(String toEmail, String subject, String message) {
+        return transport.send(fromAddress, toEmail, subject, message);
+    }
+
+    /** @return false if the message could not be handed to the mail server or API. */
     public boolean sendEmailFromLendex(String toEmail, String subject, String message) {
-        try {
-            SimpleMailMessage email = new SimpleMailMessage();
-            email.setFrom(fromAddress);
-            email.setTo(toEmail);
-            email.setSubject(subject);
-            email.setText(message);
-            mailSender.send(email);
-            return true;
-        } catch (Exception e) {
-            System.err.println("Failed to send email from Lendex: " + e.getMessage());
-            return false;
-        }
+        return transport.send(fromAddress, toEmail, subject, message);
     }
 }
