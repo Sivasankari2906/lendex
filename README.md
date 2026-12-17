@@ -13,6 +13,10 @@ No secrets are stored in the repo. The backend reads them from environment varia
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | PostgreSQL connection |
 | `LENDEX_JWT_SECRET` | yes | JWT signing secret, at least 32 characters. The backend will not start without it. |
+| `MAIL_PROVIDER` | no | `smtp` (default, Gmail) or `brevo` (HTTPS API, for hosts that block SMTP) |
+| `BREVO_API_KEY` | with `brevo` | Brevo API key. The backend will not start with `MAIL_PROVIDER=brevo` and no key. |
+| `BREVO_BASE_URL` | no | Defaults to `https://api.brevo.com` |
+| `MAIL_FROM` | no | Sender address, defaults to `MAIL_USERNAME`, then `lendex.team@gmail.com`. With `brevo` it must be a verified sender. |
 | `MAIL_USERNAME` | no | Sender address, defaults to `lendex.team@gmail.com` |
 | `MAIL_PASSWORD` | for email | Gmail app password for that address (OTP and reset emails) |
 | `TEXTBEE_API_KEY`, `TEXTBEE_DEVICE_ID`, `TEXTBEE_BASE_URL` | for SMS | [textbee](https://github.com/textbee/textbee) gateway settings. Without a key, OTPs go by email. |
@@ -40,6 +44,17 @@ The backend starts only when `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `LENDEX_
 1. Install the textbee Android app on a phone with a SIM (from textbee.dev/download), or self-host the server from the textbee repo.
 2. Create an account, add the phone as a device and copy the API key.
 3. Set `TEXTBEE_API_KEY` (and `TEXTBEE_DEVICE_ID` to choose a phone). Verification codes then go out by SMS from that phone (reminders still use email).
+
+## Email on free hosts (Brevo)
+
+Render's free web services cannot send outbound traffic on ports 25, 465 or 587 ([Render docs](https://render.com/docs/free.md)), so Gmail SMTP does not work there and OTP and password-reset emails fail. HTTPS (port 443) is allowed, so Lendex can send through Brevo's email API instead:
+
+1. Create a free account at brevo.com (300 emails a day).
+2. In Brevo, add and verify your sender address (Senders, Domains & Dedicated IPs, Senders). Brevo rejects mail from unverified senders.
+3. Create an API key (SMTP & API, API Keys).
+4. Set `MAIL_PROVIDER=brevo`, `BREVO_API_KEY=<key>` and `MAIL_FROM=<the verified sender>` on the backend service. `render.yaml` already sets `MAIL_PROVIDER=brevo` and `MAIL_FROM`; you add the key in the Render dashboard.
+
+Without `MAIL_PROVIDER` the backend keeps using SMTP (`MAIL_USERNAME`, `MAIL_PASSWORD`).
 
 ## Run locally
 

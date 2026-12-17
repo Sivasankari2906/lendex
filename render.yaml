@@ -16,6 +16,12 @@ services:
         sync: false
       - key: LENDEX_JWT_SECRET
         generateValue: true
+      - key: MAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: lendex.team@gmail.com
       - key: MAIL_USERNAME
         value: lendex.team@gmail.com
       - key: MAIL_PASSWORD
