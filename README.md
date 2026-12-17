@@ -13,11 +13,27 @@ No secrets are stored in the repo. The backend reads them from environment varia
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | PostgreSQL connection |
 | `LENDEX_JWT_SECRET` | yes | JWT signing secret, at least 32 characters. The backend will not start without it. |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | for email | Gmail address and app password for OTP and reset emails |
+| `MAIL_USERNAME` | no | Sender address, defaults to `lendex.team@gmail.com` |
+| `MAIL_PASSWORD` | for email | Gmail app password for that address (OTP and reset emails) |
 | `TEXTBEE_API_KEY`, `TEXTBEE_DEVICE_ID`, `TEXTBEE_BASE_URL` | for SMS | [textbee](https://github.com/textbee/textbee) gateway settings. Without a key, OTPs go by email. |
 | `FRONTEND_URL` | no | Base URL for reset links, defaults to `http://localhost:3000` |
+| `CORS_ALLOWED_ORIGINS` | in production | Comma separated browser origins allowed to call the API, defaults to `http://localhost:3000` |
+| `PORT` | no | Port the backend listens on, defaults to `8080` (hosting platforms set it) |
+| `REACT_APP_API_URL` | frontend build | Backend API URL baked into the React build, for example `https://your-backend.example.com/api`. Set it before `npm run build` (or as a Docker build arg). |
 
 Copy `.env.example` to `.env` and fill it in. On a hosting platform (Render, Railway), set the same variables in its settings.
+
+## Deploy on Railway / Render
+
+The backend is one Docker image built from `backend/Dockerfile` (Java 17, builds the jar itself). The Dockerfile works with the repo root or `backend/` as the build context.
+
+1. Create a PostgreSQL database on the platform and copy its JDBC URL, user and password.
+2. Create a web service from this repo using the Dockerfile `backend/Dockerfile` (Render: `render.yaml` Blueprint; Railway: `railway.json`, or set Root Directory to `backend`).
+3. Set these variables on the backend service: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `LENDEX_JWT_SECRET`, `MAIL_PASSWORD` (and `MAIL_USERNAME` if you do not use `lendex.team@gmail.com`), `TEXTBEE_API_KEY` and `TEXTBEE_DEVICE_ID` for SMS, `FRONTEND_URL` and `CORS_ALLOWED_ORIGINS` (both the public URL of the frontend, for example `https://lendex-frontend.onrender.com`). Do not set `PORT`; the platform provides it.
+4. Health check path: `/actuator/health` (public, returns `{"status":"UP"}`; no other actuator endpoint is exposed).
+5. Deploy the frontend as a second service from `frontend/Dockerfile` (or a static site) with `REACT_APP_API_URL=https://<backend-host>/api` set at build time.
+
+The backend starts only when `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `LENDEX_JWT_SECRET` are set.
 
 ## SMS setup (textbee, open source)
 
@@ -36,7 +52,7 @@ Or run the backend with `cd backend && ./mvnw spring-boot:run` after exporting t
 ## Tests
 
 ```bash
-cd backend && ./mvnw test        # uses an in-memory H2 database, no external services needed
+cd backend && ./mvnw test        # uses in-memory H2 and an embedded PostgreSQL (no Docker), no external services needed
 ```
 
 ## Keeping secrets out of the repo
