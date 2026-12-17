@@ -1,17 +1,16 @@
-# Stage 1: Build Spring Boot app
+# Builds the Spring Boot backend. Works with either build context:
+#   - repository root (Render: dockerfilePath ./backend/Dockerfile)
+#   - the backend/ folder (Railway with Root Directory = backend)
 FROM eclipse-temurin:17-jdk-jammy AS build
+WORKDIR /ctx
+COPY . .
+RUN set -e; if [ -d backend ]; then cd backend; fi; chmod +x ./mvnw && ./mvnw -B -DskipTests clean package && mkdir -p /out && cp target/*.jar /out/app.jar
+
+FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
-
-COPY backend/pom.xml ./
-COPY backend/src ./src
-COPY backend/mvnw ./
-COPY backend/.mvn ./.mvn
-
-RUN chmod +x ./mvnw && ./mvnw -B -DskipTests clean package
-
-# Stage 2: Runtime image
-FROM eclipse-temurin:17-jdk-jammy
-WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+RUN useradd --system --no-create-home lendex
+COPY --from=build /out/app.jar app.jar
+USER lendex
+# The platform sets PORT; the app listens on it (default 8080).
 EXPOSE 8080
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=75","-jar","app.jar"]
