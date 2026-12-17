@@ -9,6 +9,11 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     # No published port: only the backend container talks to the database.
 
   backend:
@@ -27,7 +32,15 @@ services:
       TEXTBEE_DEVICE_ID: ${TEXTBEE_DEVICE_ID:-}
       TEXTBEE_BASE_URL: ${TEXTBEE_BASE_URL:-https://api.textbee.dev}
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
     ports:
       - "127.0.0.1:8080:8080"
 
@@ -38,9 +51,10 @@ services:
         REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:8080/api}
     restart: always
     ports:
-      - "127.0.0.1:3000:80"
+      - "127.0.0.1:3000:8080"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
