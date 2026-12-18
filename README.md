@@ -13,10 +13,12 @@ No secrets are stored in the repo. The backend reads them from environment varia
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | PostgreSQL connection |
 | `LENDEX_JWT_SECRET` | yes | JWT signing secret, at least 32 characters. The backend will not start without it. |
-| `MAIL_PROVIDER` | no | `smtp` (default, Gmail) or `brevo` (HTTPS API, for hosts that block SMTP) |
+| `MAIL_PROVIDER` | no | `smtp` (default, Gmail), `gmail` (Gmail API over HTTPS, for hosts that block SMTP) or `brevo` (HTTPS API) |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | with `gmail` | OAuth client and refresh token for your own Gmail. The backend will not start with `MAIL_PROVIDER=gmail` and any of them (or `MAIL_FROM`) empty. |
+| `GMAIL_TOKEN_URL`, `GMAIL_API_BASE` | no | Default to `https://oauth2.googleapis.com/token` and `https://gmail.googleapis.com` (only change them for tests) |
 | `BREVO_API_KEY` | with `brevo` | Brevo API key. The backend will not start with `MAIL_PROVIDER=brevo` and no key. |
 | `BREVO_BASE_URL` | no | Defaults to `https://api.brevo.com` |
-| `MAIL_FROM` | no | Sender address, defaults to `MAIL_USERNAME`, then `lendex.team@gmail.com`. With `brevo` it must be a verified sender. |
+| `MAIL_FROM` | no | Sender address (with `gmail`: the Gmail account you authorised), defaults to `MAIL_USERNAME`, then `lendex.team@gmail.com`. With `brevo` it must be a verified sender. |
 | `MAIL_USERNAME` | no | Sender address, defaults to `lendex.team@gmail.com` |
 | `MAIL_PASSWORD` | for email | Gmail app password for that address (OTP and reset emails) |
 | `TEXTBEE_API_KEY`, `TEXTBEE_DEVICE_ID`, `TEXTBEE_BASE_URL` | for SMS | [textbee](https://github.com/textbee/textbee) gateway settings. Without a key, OTPs go by email. |
@@ -44,6 +46,29 @@ The backend starts only when `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `LENDEX_
 1. Install the textbee Android app on a phone with a SIM (from textbee.dev/download), or self-host the server from the textbee repo.
 2. Create an account, add the phone as a device and copy the API key.
 3. Set `TEXTBEE_API_KEY` (and `TEXTBEE_DEVICE_ID` to choose a phone). Verification codes then go out by SMS from that phone (reminders still use email).
+
+## Send email with your own Gmail (works on free hosts)
+
+Render's and Railway's free plans block outbound SMTP (ports 25, 465, 587), so Gmail over SMTP fails there. HTTPS (port 443) is open, so Lendex can send through Google's Gmail API with an OAuth refresh token from your own Gmail account. No email vendor is involved.
+
+One-time Google setup:
+
+1. Create a project at [console.cloud.google.com](https://console.cloud.google.com/projectcreate).
+2. Enable the Gmail API for it (APIs & Services, Library, Gmail API, Enable).
+3. Configure the OAuth consent screen: user type External, add your Gmail address as a test user, and add the scope `https://www.googleapis.com/auth/gmail.send`. Then click **Publish app** so it is in production. In "Testing" status Google expires refresh tokens after 7 days. If Google shows an "unverified app" warning when you sign in, choose Advanced and continue (it is your own app).
+4. Create an OAuth client (Credentials, Create credentials, OAuth client ID) of type **Desktop app**. Note the client ID and client secret.
+5. Run the helper on your computer (Node 18+, no install needed) and sign in with the Gmail account that should send the mail:
+
+   ```bash
+   GMAIL_CLIENT_ID=<client id> GMAIL_CLIENT_SECRET=<client secret> node tools/gmail-refresh-token.mjs
+   ```
+
+   It opens your browser, waits on `127.0.0.1` for Google's answer, and writes only the refresh token to `gmail-refresh-token.txt` (mode 600; the terminal shows just its first 4 characters). Do not commit that file.
+6. Set the three values on the backend (Render dashboard, or `.env` locally): `MAIL_PROVIDER=gmail`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` (the file's content) and `MAIL_FROM` (that Gmail address).
+
+Variables: `MAIL_PROVIDER=gmail`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM`. The backend refuses to start if any of the last four is empty. Gmail limits a personal account to about 500 messages a day. If the token is revoked (you remove the app in your Google account) the backend logs `Gmail email failed` and OTP requests answer 503 until you run the helper again.
+
+Helper tests: `node --test tools/*.test.mjs`.
 
 ## Email on free hosts (Brevo)
 
