@@ -14,5 +14,6 @@ path = '''(?i)\.(properties|ya?ml|env|toml|ini|json|conf)$'''
 
 [rules.allowlist]
 regexTarget = "match"
-regexes = ['''(?i)(change-?me|your-|example|placeholder|test-only)''']
+# oauth2.googleapis.com/token is the public Google token endpoint URL (GMAIL_TOKEN_URL default), not a secret.
+regexes = ['''(?i)(change-?me|your-|example|placeholder|test-only|oauth2\.googleapis\.com/token)''']
 paths = ['''\.env\.example$''', '''src/test/''', '''package-lock\.json$''']
